@@ -66,16 +66,19 @@ Os arquivos estão em [postman/](postman/):
 - `armazenagem.postman_collection.json`
 - `armazenagem-local.postman_environment.json`, com a variável `baseUrl` apontando para `http://localhost:8080/api/v1`
 
-No Postman, importe os dois, selecione o environment "Armazenagem - local" e rode a collection inteira. Ela tem quatro pastas, na ordem em que devem ser executadas:
+No Postman, importe os dois, selecione o environment "Armazenagem - local" e rode a collection inteira. Ela tem cinco pastas, na ordem em que devem ser executadas:
 
 1. **Ingredientes** — cadastrar, listar, detalhar, alterar, excluir.
 2. **Compartimentos** — listar e detalhar.
-3. **Movimentações** — entrada, saída e consulta do histórico com filtros e paginação.
-4. **Regras de negócio** — uma requisição para cada erro: tipo incompatível, capacidade excedida, estoque insuficiente, troca de tipo no mesmo dia, dados inválidos, não encontrado, ingrediente duplicado e ingrediente em uso.
+3. **Movimentações** — entrada, saída e consulta do histórico com filtros, período e paginação.
+4. **Regras de negócio** — uma requisição para cada erro: tipo incompatível, capacidade excedida nos três tipos (600 kg, 500 L e 400 kg), estoque insuficiente, troca de tipo no mesmo dia, dados inválidos, não encontrado, ingrediente duplicado e ingrediente em uso.
+5. **Endpoints Esperados** — só o que o enunciado do teste pede, uma requisição por item: cadastro, consulta e movimentação de ingredientes, os 5 compartimentos, o histórico com os dados exigidos e os erros 400 por violação de tipo e de capacidade. A descrição de cada requisição cita o trecho do enunciado que ela atende.
 
 Cada requisição confere o status e, nos erros, o `codigo`. Os ids criados ficam em variáveis da collection.
 
-A collection parte de um **banco limpo**: ela cadastra ingredientes com nomes fixos e confere totais, então a segunda execução seguida falha. Para rodar de novo:
+As pastas 1 a 4 partem de um **banco limpo**: cadastram ingredientes com nomes fixos e conferem totais, então a segunda execução seguida falha. A pasta 5 não tem essa restrição: usa nomes diferentes a cada execução e só o compartimento C4, e pode ser rodada sozinha quantas vezes for preciso, inclusive sobre um banco com dados.
+
+Para rodar a collection inteira de novo:
 
 ```
 make clean

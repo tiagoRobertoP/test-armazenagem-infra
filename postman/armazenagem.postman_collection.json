@@ -1,14 +1,19 @@
 {
   "info": {
     "name": "Armazenagem",
-    "description": "API de estoque e armazenamento de ingredientes.\n\nA collection roda de ponta a ponta, na ordem, sobre um banco limpo (`make clean` e `make up`). Os ids criados ficam em variáveis da collection. Selecione o environment \"Armazenagem - local\".\n\nO cenário \"outro tipo no dia seguinte\" não aparece aqui porque depende da virada do dia; ele é coberto pelos testes automatizados do back.",
+    "description": "API de estoque e armazenamento de ingredientes.\n\nA collection roda de ponta a ponta, na ordem, sobre um banco limpo (`make clean` e `make up`). Os ids criados ficam em variáveis da collection. Selecione o environment \"Armazenagem - local\".\n\nAs pastas 1 a 4 percorrem a API inteira e conferem totais exatos, por isso exigem banco limpo. A pasta 5, \"Endpoints Esperados\", reúne só o que o enunciado do teste pede, uma requisição por item, e pode ser executada sozinha e repetida sobre um banco já usado.\n\nO cenário \"outro tipo no dia seguinte\" não aparece aqui porque depende da virada do dia; ele é coberto pelos testes automatizados do back.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "farinhaId", "value": "" },
     { "key": "leiteId", "value": "" },
     { "key": "manteigaId", "value": "" },
-    { "key": "temporarioId", "value": "" }
+    { "key": "temporarioId", "value": "" },
+    { "key": "hoje", "value": "" },
+    { "key": "esperadoSufixo", "value": "" },
+    { "key": "esperadoSecoId", "value": "" },
+    { "key": "esperadoSecoNome", "value": "" },
+    { "key": "esperadoLiquidoId", "value": "" }
   ],
   "item": [
     {
@@ -268,6 +273,31 @@
           "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes?compartimento=C1&tipoOperacao=SAIDA&responsavel=maria&tipoIngrediente=SECO" }
         },
         {
+          "name": "Histórico por ingrediente e período",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "// O período é contado em dias de São Paulo, que fica 3 horas atrás de UTC",
+              "// o ano todo. Calcula o dia de hoje lá, no formato AAAA-MM-DD.",
+              "const tresHoras = 3 * 60 * 60 * 1000;",
+              "const hoje = new Date(Date.now() - tresHoras).toISOString().slice(0, 10);",
+              "pm.collectionVariables.set('hoje', hoje);"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('200 com a entrada e a saída de farinha de hoje', () => {",
+              "  pm.expect(pm.collectionVariables.get('hoje')).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "  pm.response.to.have.status(200);",
+              "  const pagina = pm.response.json();",
+              "  pm.expect(pagina.totalElementos).to.eql(2);",
+              "  pm.expect(pagina.conteudo.map(m => m.tipoOperacao)).to.eql(['SAIDA', 'ENTRADA']);",
+              "  pagina.conteudo.forEach(m => {",
+              "    pm.expect(m.ingrediente.id).to.eql(pm.collectionVariables.get('farinhaId'));",
+              "  });",
+              "});"
+            ] } }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes?ingredienteId={{farinhaId}}&de={{hoje}}&ate={{hoje}}" }
+        },
+        {
           "name": "Histórico paginado e ordenado",
           "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
             "pm.test('200 com a segunda página de 1 item', () => {",
@@ -316,6 +346,40 @@
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{farinhaId}},\n  \"quantidade\": 500,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Capacidade excedida: 200,001 L em C2, que tem 200 dos 500 L livres",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 CAPACIDADE_EXCEDIDA com o limite de 500 L dos líquidos', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('CAPACIDADE_EXCEDIDA');",
+            "  pm.expect(erro.detail).to.include('500 L');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C2\",\n  \"ingredienteId\": {{leiteId}},\n  \"quantidade\": 200.001,\n  \"responsavel\": \"João Souza\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Capacidade excedida: 400,001 kg de refrigerado em C5, que comporta 400 kg",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 CAPACIDADE_EXCEDIDA com o limite de 400 kg dos refrigerados', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('CAPACIDADE_EXCEDIDA');",
+            "  pm.expect(erro.detail).to.include('400 kg');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C5\",\n  \"ingredienteId\": {{manteigaId}},\n  \"quantidade\": 400.001,\n  \"responsavel\": \"Ana Maria\"\n}", "options": { "raw": { "language": "json" } } },
             "url": "{{baseUrl}}/movimentacoes"
           }
         },
@@ -485,6 +549,226 @@
             "});"
           ] } }],
           "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes" }
+        }
+      ]
+    },
+    {
+      "name": "5. Endpoints Esperados",
+      "description": "O que o enunciado do teste pede, uma requisição por item, na ordem em que o enunciado apresenta: cadastro, movimentação e consulta de ingredientes, os 5 compartimentos, o histórico com os dados exigidos e os erros 400 por violação de tipo e de capacidade.\n\nA pasta é independente das outras: cadastra os próprios ingredientes, com um sufixo diferente a cada execução, e usa só o compartimento C4. Por isso pode ser executada sozinha e repetida sobre um banco já usado.",
+      "item": [
+        {
+          "name": "Cadastro de ingrediente",
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "// Sufixo novo a cada execução, para o nome não repetir.",
+              "pm.collectionVariables.set('esperadoSufixo', Date.now());"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('201 com o ingrediente cadastrado', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const corpo = pm.response.json();",
+              "  pm.expect(corpo.id).to.be.a('number');",
+              "  pm.expect(corpo.tipo).to.eql('SECO');",
+              "  pm.collectionVariables.set('esperadoSecoId', corpo.id);",
+              "  pm.collectionVariables.set('esperadoSecoNome', corpo.nome);",
+              "});"
+            ] } }
+          ],
+          "request": {
+            "description": "Enunciado: \"O sistema deve permitir o cadastro [...] de ingredientes\". O tipo é SECO, LIQUIDO ou REFRIGERADO.",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Açúcar {{esperadoSufixo}}\",\n  \"tipo\": \"SECO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Cadastro de ingrediente de outro tipo",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 com o ingrediente líquido', () => {",
+            "  pm.response.to.have.status(201);",
+            "  const corpo = pm.response.json();",
+            "  pm.expect(corpo.tipo).to.eql('LIQUIDO');",
+            "  pm.collectionVariables.set('esperadoLiquidoId', corpo.id);",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Um ingrediente líquido, usado adiante para demonstrar a violação de tipo.",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Óleo de soja {{esperadoSufixo}}\",\n  \"tipo\": \"LIQUIDO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Consulta de ingredientes",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com o ingrediente cadastrado na lista', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const nomes = pm.response.json().map(i => i.nome);",
+            "  pm.expect(nomes).to.include(pm.collectionVariables.get('esperadoSecoNome'));",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: \"O sistema deve permitir [...] consulta de ingredientes\". Aceita os filtros opcionais `nome` e `tipo`.",
+            "method": "GET",
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Consulta de um ingrediente",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com os dados do ingrediente', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const corpo = pm.response.json();",
+            "  pm.expect(corpo.nome).to.eql(pm.collectionVariables.get('esperadoSecoNome'));",
+            "  pm.expect(corpo.unidade).to.eql('KG');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ingredientes/{{esperadoSecoId}}" }
+        },
+        {
+          "name": "Consulta dos 5 compartimentos",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com os compartimentos C1, C2, C3, C4 e C5', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().map(c => c.codigo)).to.eql(['C1', 'C2', 'C3', 'C4', 'C5']);",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: \"O armazém possui 5 compartimentos [...] C1, C2, C3, C4 e C5\". Traz o tipo armazenado, a ocupação e o espaço livre de cada um.",
+            "method": "GET",
+            "url": "{{baseUrl}}/compartimentos"
+          }
+        },
+        {
+          "name": "Movimentação: entrada",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 com o registro de histórico da entrada', () => {",
+            "  pm.response.to.have.status(201);",
+            "  const m = pm.response.json();",
+            "  pm.expect(m.tipoOperacao).to.eql('ENTRADA');",
+            "  pm.expect(m.quantidade).to.eql(100);",
+            "  pm.expect(m.tipoIngrediente).to.eql('SECO');",
+            "  pm.expect(m.responsavel).to.eql('Maria Silva');",
+            "  pm.expect(m.dataHora).to.be.a('string');",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: \"O sistema deve permitir [...] movimentação [...] de ingredientes\" e \"Toda entrada e saída de ingredientes deve ser registrada no histórico\".",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C4\",\n  \"ingredienteId\": {{esperadoSecoId}},\n  \"quantidade\": 100,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Movimentação: saída",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 com o registro de histórico da saída', () => {",
+            "  pm.response.to.have.status(201);",
+            "  const m = pm.response.json();",
+            "  pm.expect(m.tipoOperacao).to.eql('SAIDA');",
+            "  pm.expect(m.quantidade).to.eql(40);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"SAIDA\",\n  \"compartimento\": \"C4\",\n  \"ingredienteId\": {{esperadoSecoId}},\n  \"quantidade\": 40,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Consulta do estoque de um compartimento",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com o tipo, a capacidade de 600 kg e o saldo de 60 kg do ingrediente', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const c = pm.response.json();",
+            "  pm.expect(c.tipoAtual).to.eql('SECO');",
+            "  pm.expect(c.capacidadeMaxima).to.eql(600);",
+            "  const item = c.itens.find(i => i.ingredienteId === pm.collectionVariables.get('esperadoSecoId'));",
+            "  pm.expect(item.quantidade).to.eql(60);",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: capacidade máxima de 600 kg para secos, 500 L para líquidos e 400 kg para refrigerados, conforme o tipo armazenado.",
+            "method": "GET",
+            "url": "{{baseUrl}}/compartimentos/C4"
+          }
+        },
+        {
+          "name": "Histórico de movimentações",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com data e hora, operação, quantidade, tipo de ingrediente e responsável', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const pagina = pm.response.json();",
+            "  pm.expect(pagina.conteudo.map(m => m.tipoOperacao)).to.eql(['SAIDA', 'ENTRADA']);",
+            "  pagina.conteudo.forEach(m => {",
+            "    pm.expect(m.dataHora).to.be.a('string');",
+            "    pm.expect(m.tipoOperacao).to.be.oneOf(['ENTRADA', 'SAIDA']);",
+            "    pm.expect(m.quantidade).to.be.a('number');",
+            "    pm.expect(m.tipoIngrediente).to.eql('SECO');",
+            "    pm.expect(m.responsavel).to.eql('Maria Silva');",
+            "  });",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: histórico com data e hora, tipo de operação (ENTRADA ou SAÍDA), quantidade, tipo de ingrediente e responsável pela movimentação. Aqui filtrado pelo ingrediente desta pasta; sem filtros, traz o histórico inteiro.",
+            "method": "GET",
+            "url": "{{baseUrl}}/movimentacoes?ingredienteId={{esperadoSecoId}}"
+          }
+        },
+        {
+          "name": "Erro 400: violação do tipo do compartimento",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 Bad Request com mensagem clara', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('TIPO_INCOMPATIVEL');",
+            "  pm.expect(erro.detail).to.include('C4');",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: \"Um compartimento não pode misturar tipos diferentes\" e \"Se a tentativa de cadastro violar o tipo do compartimento [...] retornar [...] 400 BAD REQUEST com mensagem clara\". C4 tem um ingrediente seco; a entrada é de um líquido.",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C4\",\n  \"ingredienteId\": {{esperadoLiquidoId}},\n  \"quantidade\": 10,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Erro 400: violação da capacidade máxima",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 Bad Request com mensagem clara', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('CAPACIDADE_EXCEDIDA');",
+            "  pm.expect(erro.detail).to.include('600 kg');",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Enunciado: \"Ingredientes só podem ser armazenados se houver espaço suficiente\" e \"Se a tentativa de cadastro violar [...] a capacidade máxima, retornar [...] 400 BAD REQUEST com mensagem clara\". 601 kg nunca cabem em um compartimento de secos.",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C4\",\n  \"ingredienteId\": {{esperadoSecoId}},\n  \"quantidade\": 601,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Arrumação: saída do restante, para a pasta poder ser repetida",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201, e o compartimento C4 fica sem o ingrediente desta execução', () => {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] } }],
+          "request": {
+            "description": "Não é um item do enunciado. Retira os 60 kg que sobraram, para que executar a pasta várias vezes não vá enchendo o compartimento C4.",
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"SAIDA\",\n  \"compartimento\": \"C4\",\n  \"ingredienteId\": {{esperadoSecoId}},\n  \"quantidade\": 60,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
         }
       ]
     }
