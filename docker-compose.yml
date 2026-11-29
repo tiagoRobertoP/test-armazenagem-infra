@@ -1,0 +1,57 @@
+name: armazenagem
+
+# Todas as variáveis têm valor padrão, então o projeto sobe mesmo sem o arquivo .env.
+# Para mudar portas ou credenciais, copie .env.example para .env e edite.
+
+services:
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-armazenagem}
+      MYSQL_USER: ${MYSQL_USER:-armazenagem}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-armazenagem}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # Via TCP: durante a inicialização o MySQL só atende pelo socket, e o
+      # banco ainda não está pronto para a aplicação.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  back:
+    build:
+      context: ../test-armazenagem-back-java
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-armazenagem}
+      DB_USER: ${MYSQL_USER:-armazenagem}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-armazenagem}
+    ports:
+      - "${BACK_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # Só roda sob demanda: make test-back
+  back-test:
+    profiles: ["test"]
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app
+    volumes:
+      - ../test-armazenagem-back-java:/app
+      - maven-cache:/root/.m2
+    command: mvn -B test
+
+volumes:
+  mysql-data:
+  maven-cache:
