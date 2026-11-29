@@ -6,11 +6,11 @@
 
 COMPOSE = docker compose
 
-.PHONY: help up down build logs ps db clean test-back
+.PHONY: help up down build logs ps db clean test-back test-api
 
 help:
 	@echo Alvos disponiveis:
-	@echo   make up         - constroi as imagens e sobe tudo em segundo plano
+	@echo   make up         - constroi as imagens, sobe tudo e espera ficar pronto
 	@echo   make down       - para e remove os containers, mantendo os dados
 	@echo   make build      - reconstroi as imagens
 	@echo   make logs       - acompanha os logs, Ctrl+C para sair
@@ -18,9 +18,10 @@ help:
 	@echo   make db         - sobe apenas o MySQL
 	@echo   make clean      - derruba tudo e apaga os dados do banco
 	@echo   make test-back  - roda os testes do back em um container Maven
+	@echo   make test-api   - roda a collection do Postman contra o back, exige banco limpo
 
 up:
-	$(COMPOSE) up -d --build
+	$(COMPOSE) up -d --build --wait
 
 down:
 	$(COMPOSE) down
@@ -35,10 +36,13 @@ ps:
 	$(COMPOSE) ps
 
 db:
-	$(COMPOSE) up -d mysql
+	$(COMPOSE) up -d --wait mysql
 
 clean:
 	$(COMPOSE) --profile test down -v
 
 test-back:
 	$(COMPOSE) --profile test run --rm back-test
+
+test-api:
+	$(COMPOSE) --profile test run --rm api-test

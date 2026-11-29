@@ -41,6 +41,31 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    healthcheck:
+      # Saudável quando a aplicação subiu e alcança o banco.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  # Só roda sob demanda: make test-api
+  # Executa a collection do Postman contra o back, de dentro da rede do Compose.
+  api-test:
+    profiles: ["test"]
+    image: postman/newman:alpine
+    volumes:
+      - ./postman:/etc/newman:ro
+    command:
+      - run
+      - armazenagem.postman_collection.json
+      - --environment
+      - armazenagem-local.postman_environment.json
+      - --env-var
+      - baseUrl=http://back:8080/api/v1
+    depends_on:
+      back:
+        condition: service_healthy
 
   # Só roda sob demanda: make test-back
   back-test:

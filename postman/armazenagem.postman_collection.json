@@ -1,0 +1,492 @@
+{
+  "info": {
+    "name": "Armazenagem",
+    "description": "API de estoque e armazenamento de ingredientes.\n\nA collection roda de ponta a ponta, na ordem, sobre um banco limpo (`make clean` e `make up`). Os ids criados ficam em variáveis da collection. Selecione o environment \"Armazenagem - local\".\n\nO cenário \"outro tipo no dia seguinte\" não aparece aqui porque depende da virada do dia; ele é coberto pelos testes automatizados do back.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "farinhaId", "value": "" },
+    { "key": "leiteId", "value": "" },
+    { "key": "manteigaId", "value": "" },
+    { "key": "temporarioId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Ingredientes",
+      "item": [
+        {
+          "name": "Cadastrar farinha (seco)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 e unidade kg', () => {",
+            "  pm.response.to.have.status(201);",
+            "  const corpo = pm.response.json();",
+            "  pm.expect(corpo.tipo).to.eql('SECO');",
+            "  pm.expect(corpo.unidade).to.eql('KG');",
+            "  pm.collectionVariables.set('farinhaId', corpo.id);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Farinha de trigo\",\n  \"tipo\": \"SECO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Cadastrar leite (líquido)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 e unidade L', () => {",
+            "  pm.response.to.have.status(201);",
+            "  const corpo = pm.response.json();",
+            "  pm.expect(corpo.unidade).to.eql('L');",
+            "  pm.collectionVariables.set('leiteId', corpo.id);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Leite\",\n  \"tipo\": \"LIQUIDO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Cadastrar manteiga (refrigerado)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201', () => {",
+            "  pm.response.to.have.status(201);",
+            "  pm.collectionVariables.set('manteigaId', pm.response.json().id);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Manteiga\",\n  \"tipo\": \"REFRIGERADO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Cadastrar ingrediente temporário",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201', () => {",
+            "  pm.response.to.have.status(201);",
+            "  pm.collectionVariables.set('temporarioId', pm.response.json().id);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Fermento\",\n  \"tipo\": \"SECO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Listar",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com os 4 ingredientes em ordem alfabética', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const nomes = pm.response.json().map(i => i.nome);",
+            "  pm.expect(nomes).to.eql(['Farinha de trigo', 'Fermento', 'Leite', 'Manteiga']);",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ingredientes" }
+        },
+        {
+          "name": "Listar com filtros",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 só com a farinha', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const lista = pm.response.json();",
+            "  pm.expect(lista).to.have.lengthOf(1);",
+            "  pm.expect(lista[0].nome).to.eql('Farinha de trigo');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ingredientes?nome=FARINHA&tipo=SECO" }
+        },
+        {
+          "name": "Detalhar",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().nome).to.eql('Farinha de trigo');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ingredientes/{{farinhaId}}" }
+        },
+        {
+          "name": "Alterar nome e tipo (sem movimentações)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com os novos dados', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const corpo = pm.response.json();",
+            "  pm.expect(corpo.nome).to.eql('Fermento biológico');",
+            "  pm.expect(corpo.tipo).to.eql('REFRIGERADO');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Fermento biológico\",\n  \"tipo\": \"REFRIGERADO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes/{{temporarioId}}"
+          }
+        },
+        {
+          "name": "Excluir (sem movimentações)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('204', () => pm.response.to.have.status(204));"
+          ] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/ingredientes/{{temporarioId}}" }
+        }
+      ]
+    },
+    {
+      "name": "2. Compartimentos",
+      "item": [
+        {
+          "name": "Listar os 5 compartimentos",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com C1 a C5, todos vazios', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const lista = pm.response.json();",
+            "  pm.expect(lista.map(c => c.codigo)).to.eql(['C1', 'C2', 'C3', 'C4', 'C5']);",
+            "  pm.expect(lista.every(c => c.vazio)).to.be.true;",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/compartimentos" }
+        },
+        {
+          "name": "Detalhar compartimento livre",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200, sem tipo nem capacidade', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const c = pm.response.json();",
+            "  pm.expect(c.codigo).to.eql('C1');",
+            "  pm.expect(c.tipoAtual).to.be.null;",
+            "  pm.expect(c.capacidadeMaxima).to.be.null;",
+            "  pm.expect(c.itens).to.be.empty;",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/compartimentos/C1" }
+        }
+      ]
+    },
+    {
+      "name": "3. Movimentações",
+      "item": [
+        {
+          "name": "Entrada de farinha em C1",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 com o registro do histórico', () => {",
+            "  pm.response.to.have.status(201);",
+            "  const m = pm.response.json();",
+            "  pm.expect(m.tipoOperacao).to.eql('ENTRADA');",
+            "  pm.expect(m.quantidade).to.eql(250.5);",
+            "  pm.expect(m.unidade).to.eql('KG');",
+            "  pm.expect(m.tipoIngrediente).to.eql('SECO');",
+            "  pm.expect(m.responsavel).to.eql('Maria Silva');",
+            "  pm.expect(m.compartimento).to.eql('C1');",
+            "  pm.expect(m.dataHora).to.be.a('string');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{farinhaId}},\n  \"quantidade\": 250.5,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Entrada de leite em C2",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201 em litros', () => {",
+            "  pm.response.to.have.status(201);",
+            "  pm.expect(pm.response.json().unidade).to.eql('L');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C2\",\n  \"ingredienteId\": {{leiteId}},\n  \"quantidade\": 300,\n  \"responsavel\": \"João Souza\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Saída de farinha de C1",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201', () => {",
+            "  pm.response.to.have.status(201);",
+            "  pm.expect(pm.response.json().tipoOperacao).to.eql('SAIDA');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"SAIDA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{farinhaId}},\n  \"quantidade\": 50.5,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Compartimento C1 depois das movimentações",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com 200 de 600 kg ocupados', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const c = pm.response.json();",
+            "  pm.expect(c.tipoAtual).to.eql('SECO');",
+            "  pm.expect(c.capacidadeMaxima).to.eql(600);",
+            "  pm.expect(c.quantidadeOcupada).to.eql(200);",
+            "  pm.expect(c.quantidadeDisponivel).to.eql(400);",
+            "  pm.expect(c.itens[0].nome).to.eql('Farinha de trigo');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/compartimentos/C1" }
+        },
+        {
+          "name": "Histórico completo",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200, da mais recente para a mais antiga, com os dados exigidos', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const pagina = pm.response.json();",
+            "  pm.expect(pagina.totalElementos).to.eql(3);",
+            "  pm.expect(pagina.conteudo.map(m => m.tipoOperacao)).to.eql(['SAIDA', 'ENTRADA', 'ENTRADA']);",
+            "  pagina.conteudo.forEach(m => {",
+            "    pm.expect(m).to.include.keys('dataHora', 'tipoOperacao', 'quantidade', 'tipoIngrediente', 'responsavel');",
+            "  });",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes" }
+        },
+        {
+          "name": "Histórico com filtros",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 só com a saída de C1', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const pagina = pm.response.json();",
+            "  pm.expect(pagina.conteudo).to.have.lengthOf(1);",
+            "  pm.expect(pagina.conteudo[0].compartimento).to.eql('C1');",
+            "  pm.expect(pagina.conteudo[0].tipoOperacao).to.eql('SAIDA');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes?compartimento=C1&tipoOperacao=SAIDA&responsavel=maria&tipoIngrediente=SECO" }
+        },
+        {
+          "name": "Histórico paginado e ordenado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com a segunda página de 1 item', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const pagina = pm.response.json();",
+            "  pm.expect(pagina.pagina).to.eql(1);",
+            "  pm.expect(pagina.tamanho).to.eql(1);",
+            "  pm.expect(pagina.totalElementos).to.eql(3);",
+            "  pm.expect(pagina.totalPaginas).to.eql(3);",
+            "  pm.expect(pagina.conteudo[0].quantidade).to.eql(250.5);",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes?size=1&page=1&sort=quantidade,asc" }
+        }
+      ]
+    },
+    {
+      "name": "4. Regras de negócio",
+      "item": [
+        {
+          "name": "Tipo incompatível: leite em C1, que tem farinha",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 TIPO_INCOMPATIVEL', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('TIPO_INCOMPATIVEL');",
+            "  pm.expect(erro.detail).to.be.a('string').and.not.empty;",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{leiteId}},\n  \"quantidade\": 10,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Capacidade excedida: 500 kg em C1, que tem 400 kg livres",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 CAPACIDADE_EXCEDIDA', () => {",
+            "  pm.response.to.have.status(400);",
+            "  pm.expect(pm.response.json().codigo).to.eql('CAPACIDADE_EXCEDIDA');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{farinhaId}},\n  \"quantidade\": 500,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Estoque insuficiente: saída maior que o saldo",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 ESTOQUE_INSUFICIENTE', () => {",
+            "  pm.response.to.have.status(400);",
+            "  pm.expect(pm.response.json().codigo).to.eql('ESTOQUE_INSUFICIENTE');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"SAIDA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{farinhaId}},\n  \"quantidade\": 999,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Troca de tipo (1 de 4): entrada de manteiga em C3",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201', () => pm.response.to.have.status(201));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C3\",\n  \"ingredienteId\": {{manteigaId}},\n  \"quantidade\": 100,\n  \"responsavel\": \"Ana Maria\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Troca de tipo (2 de 4): saída de toda a manteiga de C3",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('201', () => pm.response.to.have.status(201));"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"SAIDA\",\n  \"compartimento\": \"C3\",\n  \"ingredienteId\": {{manteigaId}},\n  \"quantidade\": 100,\n  \"responsavel\": \"Ana Maria\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Troca de tipo (3 de 4): leite em C3, esvaziado hoje",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 TROCA_DE_TIPO_NO_MESMO_DIA', () => {",
+            "  pm.response.to.have.status(400);",
+            "  pm.expect(pm.response.json().codigo).to.eql('TROCA_DE_TIPO_NO_MESMO_DIA');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C3\",\n  \"ingredienteId\": {{leiteId}},\n  \"quantidade\": 10,\n  \"responsavel\": \"Ana Maria\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Troca de tipo (4 de 4): C3 vazio, mas preso ao tipo até amanhã",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com a data de liberação', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const c = pm.response.json();",
+            "  pm.expect(c.vazio).to.be.true;",
+            "  pm.expect(c.tipoAtual).to.eql('REFRIGERADO');",
+            "  pm.expect(c.trocaDeTipoLiberadaEm).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/compartimentos/C3" }
+        },
+        {
+          "name": "Dados inválidos: movimentação sem campos",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 DADOS_INVALIDOS com os 5 campos', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('DADOS_INVALIDOS');",
+            "  pm.expect(erro.campos.map(c => c.campo)).to.have.members(",
+            "    ['tipoOperacao', 'compartimento', 'ingredienteId', 'quantidade', 'responsavel']);",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Dados inválidos: quantidade zero",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 DADOS_INVALIDOS no campo quantidade', () => {",
+            "  pm.response.to.have.status(400);",
+            "  const erro = pm.response.json();",
+            "  pm.expect(erro.codigo).to.eql('DADOS_INVALIDOS');",
+            "  pm.expect(erro.campos[0].campo).to.eql('quantidade');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tipoOperacao\": \"ENTRADA\",\n  \"compartimento\": \"C1\",\n  \"ingredienteId\": {{farinhaId}},\n  \"quantidade\": 0,\n  \"responsavel\": \"Maria Silva\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/movimentacoes"
+          }
+        },
+        {
+          "name": "Dados inválidos: período do histórico invertido",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('400 DADOS_INVALIDOS', () => {",
+            "  pm.response.to.have.status(400);",
+            "  pm.expect(pm.response.json().codigo).to.eql('DADOS_INVALIDOS');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes?de=2026-12-31&ate=2026-01-01" }
+        },
+        {
+          "name": "Não encontrado: ingrediente inexistente",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('404 NAO_ENCONTRADO', () => {",
+            "  pm.response.to.have.status(404);",
+            "  pm.expect(pm.response.json().codigo).to.eql('NAO_ENCONTRADO');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ingredientes/999999" }
+        },
+        {
+          "name": "Não encontrado: compartimento C9",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('404 NAO_ENCONTRADO', () => {",
+            "  pm.response.to.have.status(404);",
+            "  pm.expect(pm.response.json().codigo).to.eql('NAO_ENCONTRADO');",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/compartimentos/C9" }
+        },
+        {
+          "name": "Ingrediente duplicado: mesmo nome em outra caixa",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('409 INGREDIENTE_DUPLICADO', () => {",
+            "  pm.response.to.have.status(409);",
+            "  pm.expect(pm.response.json().codigo).to.eql('INGREDIENTE_DUPLICADO');",
+            "});"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"FARINHA DE TRIGO\",\n  \"tipo\": \"LIQUIDO\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ingredientes"
+          }
+        },
+        {
+          "name": "Ingrediente em uso: excluir farinha, que tem movimentações",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('409 INGREDIENTE_EM_USO', () => {",
+            "  pm.response.to.have.status(409);",
+            "  pm.expect(pm.response.json().codigo).to.eql('INGREDIENTE_EM_USO');",
+            "});"
+          ] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/ingredientes/{{farinhaId}}" }
+        },
+        {
+          "name": "Histórico: as recusas não geraram registros",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('200 com exatamente as 5 movimentações aceitas', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().totalElementos).to.eql(5);",
+            "});"
+          ] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/movimentacoes" }
+        }
+      ]
+    }
+  ]
+}
