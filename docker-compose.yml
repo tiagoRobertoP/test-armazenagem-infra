@@ -49,6 +49,17 @@ services:
       retries: 30
       start_period: 20s
 
+  # Nginx com a aplicação Angular. Também encaminha /api para o back, então o
+  # navegador fala com um endereço só e não é preciso configurar CORS.
+  front:
+    build:
+      context: ../test-armazenagem-front
+    ports:
+      - "${FRONT_PORT:-8081}:80"
+    depends_on:
+      back:
+        condition: service_healthy
+
   # Só roda sob demanda: make test-api
   # Executa a collection do Postman contra o back, de dentro da rede do Compose.
   api-test:
@@ -77,6 +88,19 @@ services:
       - maven-cache:/root/.m2
     command: mvn -B test
 
+  # Só roda sob demanda: make test-front
+  # O node_modules fica em um volume próprio para não misturar os binários de
+  # Linux com os da máquina, que usa a mesma pasta do repositório.
+  front-test:
+    profiles: ["test"]
+    image: node:24-alpine
+    working_dir: /app
+    volumes:
+      - ../test-armazenagem-front:/app
+      - front-node-modules:/app/node_modules
+    command: sh -c "npm ci && npm run test:ci"
+
 volumes:
   mysql-data:
   maven-cache:
+  front-node-modules:

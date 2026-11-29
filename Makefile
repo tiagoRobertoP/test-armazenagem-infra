@@ -6,7 +6,7 @@
 
 COMPOSE = docker compose
 
-.PHONY: help up down build logs ps db clean test-back test-api
+.PHONY: help up down build logs ps db clean test-back test-api test-front
 
 help:
 	@echo Alvos disponiveis:
@@ -19,6 +19,7 @@ help:
 	@echo   make clean      - derruba tudo e apaga os dados do banco
 	@echo   make test-back  - roda os testes do back em um container Maven
 	@echo   make test-api   - roda a collection do Postman contra o back, exige banco limpo
+	@echo   make test-front - roda os testes do front em um container Node
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -46,3 +47,6 @@ test-back:
 
 test-api:
 	$(COMPOSE) --profile test run --rm api-test
+
+test-front:
+	$(COMPOSE) --profile test run --rm front-test

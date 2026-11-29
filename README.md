@@ -13,10 +13,11 @@ A documentação do projeto está no repositório [test-armazenagem-context](htt
   ```
   armazenagem/
   ├── test-armazenagem-infra/       (este)
-  └── test-armazenagem-back-java/
+  ├── test-armazenagem-back-java/
+  └── test-armazenagem-front/
   ```
 
-  O Compose constrói a imagem do back a partir da pasta vizinha.
+  O Compose constrói as imagens do back e do front a partir das pastas vizinhas.
 
 ## Subir
 
@@ -24,18 +25,22 @@ A documentação do projeto está no repositório [test-armazenagem-context](htt
 make up
 ```
 
-O comando só termina quando o banco e a API estão prontos. Na primeira vez o build leva alguns minutos, porque baixa as dependências do back.
+O comando só termina quando o banco, a API e o front estão prontos. Na primeira vez o build leva alguns minutos, porque baixa as dependências do back e do front.
 
 | Serviço | Endereço |
 |---|---|
+| Aplicação (front) | http://localhost:8081 |
 | API | http://localhost:8080/api/v1 |
 | Documentação interativa (Swagger UI) | http://localhost:8080/swagger-ui.html |
 | MySQL | `localhost:3306`, banco, usuário e senha `armazenagem` |
+
+O front é servido por um Nginx que também encaminha `/api` para a API. Por isso a aplicação funciona abrindo só `http://localhost:8081`, e `http://localhost:8081/api/v1/...` responde o mesmo que a porta 8080.
 
 Para conferir:
 
 ```
 curl http://localhost:8080/api/v1/compartimentos
+curl http://localhost:8081/api/v1/compartimentos
 ```
 
 ## Comandos
@@ -49,9 +54,10 @@ curl http://localhost:8080/api/v1/compartimentos
 | `make logs` | Acompanha os logs |
 | `make ps` | Mostra o estado dos serviços |
 | `make db` | Sobe apenas o MySQL, para rodar o back fora do Docker |
-| `make clean` | Derruba tudo e **apaga os dados do banco** (e o cache do Maven usado pelo `test-back`) |
+| `make clean` | Derruba tudo e **apaga os dados do banco** (e os caches usados pelo `test-back` e pelo `test-front`) |
 | `make test-back` | Roda os testes do back em um container Maven |
 | `make test-api` | Roda a collection do Postman contra a API; exige banco limpo |
+| `make test-front` | Roda os testes do front em um container Node |
 
 ## Collection do Postman
 
@@ -90,7 +96,3 @@ copy .env.example .env
 ```
 
 e edite o `.env`. Ele não é versionado. As credenciais padrão servem apenas para uso local.
-
-## Ainda por vir
-
-- Serviço do front (Nginx), na Etapa 1 do front.
